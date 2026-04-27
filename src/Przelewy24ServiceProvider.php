@@ -68,10 +68,19 @@ class Przelewy24ServiceProvider extends ServiceProvider
         $contractInterface = 'Octadecimal\\Rental\\Contracts\\PaymentProvider';
         $adapterClass = 'Octadecimal\\Przelewy24\\Adapters\\RentalPaymentProvider';
 
-        if (! interface_exists($contractInterface) || ! class_exists($adapterClass)) {
-            return; // reservation-system lub adapter (J4) nie sa dostepne
+        // KOLEJNOSC WAZNA: short-circuit interface_exists przed class_exists.
+        // Klasa adaptera implementuje interfejs z reservation-system —
+        // jej autoload bez interfejsu spowoduje fatal error.
+        if (! interface_exists($contractInterface)) {
+            return;
+        }
+        if (! class_exists($adapterClass)) {
+            return;
         }
 
-        $this->app->bind($contractInterface, $adapterClass);
+        $this->app->bind($contractInterface, function ($app) use ($adapterClass) {
+            $settings = \Octadecimal\Przelewy24\Models\Przelewy24Settings::singleton();
+            return new $adapterClass($settings);
+        });
     }
 }
