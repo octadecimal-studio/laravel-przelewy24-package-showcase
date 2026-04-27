@@ -40,9 +40,14 @@ class Przelewy24ServiceProvider extends ServiceProvider
             $this->publishes([
                 __DIR__ . '/../database/migrations' => database_path('migrations'),
             ], 'przelewy24-migrations');
+
+            $this->publishes([
+                __DIR__ . '/../resources/views' => resource_path('views/vendor/przelewy24'),
+            ], 'przelewy24-views');
         }
 
         $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
+        $this->loadViewsFrom(__DIR__ . '/../resources/views', 'przelewy24');
 
         $this->registerRentalAdapter();
     }
