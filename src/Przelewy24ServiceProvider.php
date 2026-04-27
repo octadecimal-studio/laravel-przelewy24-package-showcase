@@ -1,0 +1,72 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Octadecimal\Przelewy24;
+
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * Service provider dla pakietu Przelewy24.
+ *
+ * Rejestruje:
+ *  - config/przelewy24.php (publishable + merge)
+ *  - migracje database/migrations/
+ *  - auto-rejestracja adaptera RentalPaymentProvider gdy zainstalowane
+ *    octadecimalhq/reservation-system (KML-0073 / J4)
+ *
+ * @see config/przelewy24.php
+ */
+class Przelewy24ServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->mergeConfigFrom(
+            __DIR__ . '/../config/przelewy24.php',
+            'przelewy24'
+        );
+
+        // Auto-rejestracja adaptera dla reservation-system (J4 — KML-0073).
+        // Wykonywana w boot() — patrz nizej.
+    }
+
+    public function boot(): void
+    {
+        if ($this->app->runningInConsole()) {
+            $this->publishes([
+                __DIR__ . '/../config/przelewy24.php' => config_path('przelewy24.php'),
+            ], 'przelewy24-config');
+
+            $this->publishes([
+                __DIR__ . '/../database/migrations' => database_path('migrations'),
+            ], 'przelewy24-migrations');
+        }
+
+        $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
+
+        $this->registerRentalAdapter();
+    }
+
+    /**
+     * Auto-rejestracja adaptera RentalPaymentProvider w container Laravel,
+     * gdy zainstalowane jest octadecimalhq/reservation-system (KML-0073 / J4).
+     *
+     * Adapter laczy interfejs PaymentProvider z reservation-system
+     * z implementacja Przelewy24Service z tego pakietu.
+     */
+    private function registerRentalAdapter(): void
+    {
+        if (! config('przelewy24.auto_register_rental_adapter', true)) {
+            return;
+        }
+
+        $contractInterface = 'Octadecimal\\Rental\\Contracts\\PaymentProvider';
+        $adapterClass = 'Octadecimal\\Przelewy24\\Adapters\\RentalPaymentProvider';
+
+        if (! interface_exists($contractInterface) || ! class_exists($adapterClass)) {
+            return; // reservation-system lub adapter (J4) nie sa dostepne
+        }
+
+        $this->app->bind($contractInterface, $adapterClass);
+    }
+}
